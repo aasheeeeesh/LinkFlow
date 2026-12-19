@@ -12,6 +12,7 @@ import { PRESETS, type PlaygroundAlgorithm, type Preset } from "../playground/pr
 import { PLAYGROUND_DATA, type Provenance } from "../provenance";
 import { cssVar, useThemeVersion } from "../theme";
 import { usePageTitle } from "../usePageTitle";
+import { PageHeader } from "../components/PageHeader";
 
 let edgehandlesRegistered = false;
 function registerEdgehandles() {
@@ -514,10 +515,9 @@ export function Playground() {
 
   return (
     <>
-      <h1>Playground</h1>
-      <p className="lede">
+      <PageHeader eyebrow="Runs in your browser" art="play" title={<>Play<span className="gradient-text">ground</span></>}>
         Build a small link graph and watch the algorithms work one iteration at a time. Everything runs in your browser.
-      </p>
+      </PageHeader>
 
       <section aria-labelledby="presets-heading">
         <h2 id="presets-heading" className="visually-hidden">

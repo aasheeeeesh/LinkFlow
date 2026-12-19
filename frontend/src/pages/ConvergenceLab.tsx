@@ -7,6 +7,7 @@ import { formatInt } from "../format";
 import { subgraphData } from "../provenance";
 import { cssVar } from "../theme";
 import { usePageTitle } from "../usePageTitle";
+import { PageHeader } from "../components/PageHeader";
 
 const PALETTE = ["--series-1", "--series-2", "--series-3", "--danger", "--accent", "--text-muted"];
 
@@ -44,11 +45,10 @@ export function ConvergenceLab() {
 
   return (
     <>
-      <h1>Convergence Lab</h1>
-      <p className="lede">
+      <PageHeader eyebrow="Power method, iteration by iteration" art="converge" title={<>Convergence <span className="gradient-text">Lab</span></>}>
         How fast each stored computation converged: the L1 residual ‖p<sub>k</sub> − p<sub>k−1</sub>‖₁ after every
         iteration of the power method, on the {data ? formatInt(data.subgraph_top) : "top"}-domain subgraph.
-      </p>
+      </PageHeader>
       {error && <p className="note">{error}</p>}
       {data && (
         <>
@@ -88,7 +88,23 @@ export function ConvergenceLab() {
             </p>
           </section>
 
-          <h2>Runs</h2>
+          <div className="row" style={{ justifyContent: "space-between", flexWrap: "wrap", gap: 8 }}>
+            <h2>Runs</h2>
+            <div className="row" style={{ gap: 6, flexWrap: "wrap" }} role="group" aria-label="Quick selection">
+              <button type="button" className="chip" onClick={() => setSelected(new Set(iterative.filter((r) => r.run === "pagerank" && r.label.includes("teleport")).map((r) => `${r.params_hash}|${r.run}`)))}>
+                PageRank α sweep
+              </button>
+              <button type="button" className="chip" onClick={() => setSelected(new Set(iterative.filter((r) => r.label.toLowerCase().includes("trust") || r.run === "trustrank").map((r) => `${r.params_hash}|${r.run}`)))}>
+                TrustRank
+              </button>
+              <button type="button" className="chip" onClick={() => setSelected(new Set(iterative.map((r) => `${r.params_hash}|${r.run}`)))}>
+                All
+              </button>
+              <button type="button" className="chip" onClick={() => setSelected(new Set())}>
+                None
+              </button>
+            </div>
+          </div>
           <div className="table-wrap card" style={{ padding: 0 }}>
             <table>
               <thead>
@@ -105,6 +121,7 @@ export function ConvergenceLab() {
                 {data.runs.map((r) => {
                   const id = `${r.params_hash}|${r.run}`;
                   const iterativeRun = r.residuals.length > 0;
+                  const colorIndex = shown.findIndex((x) => `${x.params_hash}|${x.run}` === id);
                   const runProv = { algorithm: runName(r), params: "power iteration until the L1 residual is below 1e-8 or 1,000 iterations", data: subgraphData(data.release, data.subgraph_top) };
                   return (
                     <tr key={id}>
@@ -125,11 +142,24 @@ export function ConvergenceLab() {
                           />
                         )}
                       </td>
-                      <td>{runName(r)}</td>
+                      <td>
+                        <span className="run-name">
+                          {colorIndex >= 0 && (
+                            <i className="run-swatch" aria-hidden="true" style={{ background: `var(${PALETTE[colorIndex % PALETTE.length]})` }} />
+                          )}
+                          {runName(r)}
+                        </span>
+                      </td>
                       <td className="r">
                         {iterativeRun ? <Num p={runProv}>{formatInt(r.iterations)}</Num> : <span className="muted">BFS, {r.iterations} levels</span>}
                       </td>
-                      <td>{iterativeRun ? (r.converged ? "yes" : "no: stopped at the limit") : "exact"}</td>
+                      <td>
+                        {iterativeRun ? (
+                          r.converged ? <span className="pill ok">converged</span> : <span className="pill bad">stopped at the limit</span>
+                        ) : (
+                          <span className="pill">exact</span>
+                        )}
+                      </td>
                       <td className="r">
                         {iterativeRun ? <Num p={runProv}>{r.residuals[r.residuals.length - 1].toExponential(2)}</Num> : "–"}
                       </td>

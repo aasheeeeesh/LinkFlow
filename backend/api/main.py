@@ -18,6 +18,7 @@ from backend import config
 from backend.domains import InvalidDomain, lookup_candidates, normalize_query, parent_domains
 
 from .analysis import Analysis
+from .agent_routes import register_agent_routes
 from .analysis_routes import register_analysis_routes
 from .live import RateLimiter, register_live_routes
 from .db import Database, DataNotLoaded, ReleaseInfo
@@ -95,7 +96,7 @@ def _to_model(row: tuple, total: int, matched_from: str | None = None) -> Domain
 
 def create_app(
     db_path: Path | None = None, static_dir: Path | None = None, analysis_db_path: Path | None = None,
-    history_db_path: Path | None = None, limiter: RateLimiter | None = None,
+    history_db_path: Path | None = None, limiter: RateLimiter | None = None, agent_limiter: RateLimiter | None = None,
 ) -> FastAPI:
     """Build the app. ``static_dir`` (the built frontend) is served at / when it exists."""
     db = Database(db_path or config.DB_PATH, config.RELEASE)
@@ -146,6 +147,7 @@ def create_app(
     analysis = Analysis(analysis_db_path or config.ANALYSIS_DB_PATH)
     register_analysis_routes(app, db, analysis)
     register_live_routes(app, db, analysis, history_db_path or config.HISTORY_DB_PATH, limiter)
+    register_agent_routes(app, agent_limiter)
 
     @app.get(
         "/api/domain/{query:path}",  # :path so a pasted URL with slashes still reaches the handler

@@ -132,3 +132,66 @@ original conversation; its essential rules are copied below.
 - 01:45 Phase 3 complete: chain finished 01:31 (weighted PR 55 s); live endpoints verified on real data; UI verified; STOPPED for confirmation.
 - 01:55 test session with the user: all suites pass; fixed stale index.html cache (no-cache + LoadErrorBoundary), chart label clipping, HITS cap note. Details in PHASE3_REPORT.md. Still waiting for Phase 3 confirmation.
 - 2026-10-12: user confirmed Phase 3. All three phases of the spec are complete.
+
+## 2026-10-14: project moved and shared
+
+- Project now lives in `C:\Users\AASHISH\linkflow-lab` (not OneDrive-synced; Documents is OneDrive). The app's copy skipped
+  the three DuckDB databases, `.git`, `.claude`, `.venv` and `frontend/node_modules`; they were moved over by hand and
+  verified (171 backend tests pass, all three databases open, git remote intact).
+- GitHub: https://github.com/aasheeeeesh/LinkFlow (source only, data excluded via `.gitignore`).
+- Google Doc for readers: "Linkflow Lab: How the Site Works" in the user's Drive.
+
+## Saved for later (2026-12-19): two chosen next projects
+
+Not started. The user will say when to begin; plan first, then build.
+
+### 1. Validate our PageRank against Common Crawl's (improves Linkflow Lab)
+- Goal: prove the implementation is right with numbers, not only tests.
+- On the top-1M subgraph, compare our PageRank (α = 0.85, teleport) with Common Crawl's published PageRank for the same domains:
+  Spearman and Kendall rank correlation, top-10/100/1000 overlap, and a list of the biggest rank differences with reasons
+  (subgraph boundary, dangling handling, release differences).
+- Expected differences: ours runs on a 1M induced subgraph, theirs on all ~118M domains, so the boundary matters.
+- Output: a results section in docs (and possibly a "Validation" page or a panel on About).
+- Needs no new data: `linkflow.duckdb` (CC scores) and `analysis.duckdb` (our scores) are enough.
+
+### A. Link-graph spam/phishing classifier (new project on the same data)
+- Goal: train a model that flags suspicious domains from link-graph features only, and measure how well it works.
+- Features per domain: PageRank, TrustRank, spam mass, seed distance, harmonic centrality, in/out degree, percentiles,
+  topic-sensitive scores, rank history change.
+- Labels: a public labelled list of spam/phishing/malware domains plus known-good domains (to be chosen; check the licence).
+- Evaluation: precision, recall, ROC-AUC, feature importance; compare against TrustRank/spam mass used alone.
+- Constraint: C: drive had only ~2.5 GB free on 2026-12-15, so free space before downloading label lists.
+
+## 2026-12-19: idea D built, "Ask the agent" (for the BTP evaluation)
+
+- Backend `backend/agent/` (tools, providers, loop) + `backend/api/agent_routes.py`; page `frontend/src/pages/Ask.tsx`
+  at `/ask`. Manual tool loop shared by both backends so every call is recorded.
+- Default model: local `qwen3:4b-instruct` through Ollama (already installed). Claude (`claude-opus-5-5`, server-side
+  refusal fallback on) when `ANTHROPIC_API_KEY` is set; `anthropic` SDK 2.23 installed in `.venv` with uv
+  (the venv has no pip).
+- Verified on real data: "Why is bbc.co.uk ranked so high?" called lookup_domain + who_links_here and named the top
+  contributors; 45 to 125 s per answer with the local model under low free RAM.
+- Known weakness of the 4B model: adds unsupported claims ("trusted"), misreads out-degree. Claude should fix most.
+- Tests: backend 188, frontend 223, typecheck clean. Not committed yet.
+
+
+## 2026-12-19: UI redesign
+
+- **Themes** (`frontend/src/theme.ts`, `styles.css`): System, Aurora (dark default), Daylight (light default), Terminal, Blueprint. All set the same CSS variables that charts read. Old stored `light`/`dark` map to Daylight/Aurora. The picker is a popover (`ThemeToggle.tsx`).
+- **Hero** (`FlowField.tsx` + `flowGraph.ts`): canvas animation, particles flow along a seeded preferential-attachment graph and light up the nodes they reach. Stops when off screen, when the tab is hidden, and for reduced motion.
+- **Quick search** (`CommandPalette.tsx` + `palette.ts`): Ctrl/⌘+K or `/`. One domain opens a lookup, several open Compare, any text can go to the agent (`/ask?q=` asks automatically).
+- Glass sticky header that scrolls sideways on small screens, pill nav, gradient buttons, card hover, page fade-in, and background glow and pattern per theme. System fonts only.
+- Frontend tests: 232 (9 files). `tsc -b` is clean and the build passes. Checked in the browser: all themes, mobile at 375 px with no overflow, and no console errors.
+- **Colour coding (all pages except the home lookup):**
+  - Each page has a tone (`--tone-*` in `styles.css`, picked by `data-section` on the menu link and page wrapper). The tone colours the menu dot and active tab, the page header (`PageHeader.tsx`, with a small static drawing), the heading bars, card top edges and table headers.
+  - Each measure has a fixed colour on every page: PageRank `--m-pr`, harmonic centrality `--m-hc`, TrustRank `--m-tr`, seed distance `--m-sd`.
+- **What changed on each page:**
+  - Domain page: hero with a monogram avatar, chips and action buttons (including "Ask why"); a "Top x%" badge and a log-scale rank bar on each metric card; a loading skeleton.
+  - Compare: example sets, leader cards, leading cells highlighted, chart colour follows the chosen metric.
+  - Disagreements: a per-row dot plot of the three percentiles.
+  - Convergence: quick-select chips, colour swatches matching the chart lines, status pills.
+  - Live: numbered steps.
+  - Ask: chat bubbles and a numbered timeline of tool calls.
+  - About: sticky contents with the current section highlighted.
+  - 404: a "dangling node" page.
+- Helpers are in `components/visuals.ts` (tests in `visuals.test.ts`). Frontend tests: 236.
