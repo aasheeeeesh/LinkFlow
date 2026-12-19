@@ -288,3 +288,35 @@ export const liveApi = {
     post<LiveHitsResponse>("/api/live/hits", req, signal),
   history: (d: string, signal?: AbortSignal) => get<HistoryResponse>(`/api/domain/${encodeURIComponent(d)}/history`, signal),
 };
+
+// ---- Domain agent: explains rankings by calling the endpoints above -----------------------
+
+export interface AgentStep {
+  tool: string;
+  args: Record<string, unknown>;
+  source: string;
+  page: string | null;
+  ok: boolean;
+  result: string;
+}
+
+export interface AgentAnswer {
+  answer: string;
+  provider: string;
+  model: string;
+  seconds: number;
+  steps: AgentStep[];
+  step_limit_reached: boolean;
+}
+
+export interface AgentStatus {
+  provider: string;
+  model: string;
+  available: boolean;
+  detail: string;
+}
+
+export const agentApi = {
+  status: (signal?: AbortSignal) => get<AgentStatus>("/api/agent/status", signal),
+  ask: (question: string, signal?: AbortSignal) => post<AgentAnswer>("/api/agent/ask", { question }, signal),
+};

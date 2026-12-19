@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, ApiError, type TopResponse } from "../api";
+import { api, ApiError, type MetaResponse, type TopResponse } from "../api";
+import { FlowField } from "../components/FlowField";
 import { Num } from "../components/Num";
 import { SearchBox } from "../components/SearchBox";
 import { formatPercentile, formatScore, ordinalRank } from "../format";
@@ -14,6 +15,16 @@ export function Home() {
   const [metric, setMetric] = useState<Metric>("harmonic");
   const [top, setTop] = useState<TopResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [meta, setMeta] = useState<MetaResponse | null>(null);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    api
+      .meta(ctrl.signal)
+      .then(setMeta)
+      .catch(() => undefined);
+    return () => ctrl.abort();
+  }, []);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -29,16 +40,41 @@ export function Home() {
 
   return (
     <>
-      <h1>See how links flow between domains</h1>
-      <p className="lede">
-        Linkflow Lab computes link-analysis scores on the public Common Crawl web graph, exposes every parameter, and
-        explains where each number comes from.
-      </p>
-      <SearchBox autoFocus />
-      <p className="small muted" style={{ marginTop: 8 }}>
-        Enter a registered domain such as <Link to="/domain/wikipedia.org">wikipedia.org</Link> or{" "}
-        <Link to="/domain/bbc.co.uk">bbc.co.uk</Link>. URLs and <code>www.</code> host names are accepted.
-      </p>
+      <section className="hero" aria-labelledby="hero-title">
+        <FlowField />
+        <div className="hero-content">
+          <p className="eyebrow">Common Crawl web graph · release {meta?.release ?? "cc-main-2026-may-jun-jul"}</p>
+          <h1 id="hero-title" className="hero-title">
+            See how <span className="gradient-text">links flow</span> between domains
+          </h1>
+          <p className="lede">
+            Linkflow Lab computes link-analysis scores on the public Common Crawl web graph, exposes every parameter, and
+            explains where each number comes from.
+          </p>
+          <SearchBox autoFocus />
+          <p className="small muted" style={{ marginTop: 10 }}>
+            Try <Link to="/domain/wikipedia.org">wikipedia.org</Link>, <Link to="/domain/bbc.co.uk">bbc.co.uk</Link> or{" "}
+            <Link to="/domain/python.org">python.org</Link>. URLs and <code>www.</code> are accepted. Press{" "}
+            <kbd>Ctrl</kbd> <kbd>K</kbd> anywhere for quick search.
+          </p>
+          <ul className="hero-stats" aria-label="At a glance">
+            <li>
+              <b>{meta ? meta.domains.toLocaleString("en-US") : "117,963,409"}</b> domains
+            </li>
+            <li>
+              <b>2.8 billion</b> links
+            </li>
+            <li>
+              <b>19</b> algorithm variants
+            </li>
+            <li>
+              <Link to="/ask">
+                <b>Ask</b> the agent →
+              </Link>
+            </li>
+          </ul>
+        </div>
+      </section>
 
       <div className="grid grid-2" style={{ marginTop: 28 }}>
         <section className="card" aria-labelledby="what-it-is">
@@ -100,7 +136,7 @@ export function Home() {
         <p className="small muted">Both values are Common Crawl's own computation for this release.</p>
         {error && <p className="error">{error}</p>}
         {top && (
-          <div className="table-wrap">
+          <div className="table-wrap card" style={{ padding: 0 }}>
             <table>
               <thead>
                 <tr>

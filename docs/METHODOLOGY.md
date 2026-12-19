@@ -494,3 +494,23 @@ the WebGraph framework (P. Boldi, S. Vigna, *The WebGraph Framework I: Compressi
 **Known limitations.** Each release covers a different crawl, so the number of ranked domains changes between
 releases and a rank change can reflect crawl coverage rather than links. A domain absent from a release's rank file is
 listed as not in that release, not as rank 0.
+
+## The domain agent ("Ask the agent")
+
+Not a ranking algorithm: a language model that explains the numbers above in plain English.
+
+1. The question goes to the model with a system prompt (`backend/agent/agent.py`) and 8 tool definitions
+   (`backend/agent/tools.py`). The prompt requires every number to come from a tool, the algorithm to be named, and
+   a reminder that this is not Google's PageRank or a traffic measure.
+2. When the model asks for a tool, the server calls the matching endpoint of this same API (so the usual validation,
+   time budgets and rate limits apply), trims the JSON (6 significant digits, top 8 items, at most 4,000 characters)
+   and returns it to the model.
+3. This repeats until the model answers, for at most 6 tool rounds of 4 calls each; then it must answer from what it
+   has. The response contains the answer, the model name and every call (endpoint, arguments, the exact data the
+   model read).
+
+**What it is not:** the agent computes nothing itself, and its wording is not checked. A small local model
+(default `qwen3:4b-instruct` via Ollama) sometimes adds reasons that the data does not support (for example calling a
+site "trusted" without checking TrustRank), so the page shows the data behind every answer. Claude
+(`claude-opus-5-5`) is used instead when an API key is configured.
+

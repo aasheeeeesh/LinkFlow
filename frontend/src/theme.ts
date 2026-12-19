@@ -1,16 +1,41 @@
 import { useEffect, useState } from "react";
 
-export type ThemeChoice = "system" | "light" | "dark";
+/** Named themes. "system" follows the OS: Daylight when light, Aurora when dark. */
+export type ThemeChoice = "system" | "aurora" | "daylight" | "terminal" | "blueprint";
 const KEY = "linkflow-theme";
+
+export interface ThemeInfo {
+  id: ThemeChoice;
+  label: string;
+  description: string;
+  /** Background, surface and two accent colours, for the picker's swatch. */
+  swatch: [string, string, string, string];
+}
+
+export const THEMES: ThemeInfo[] = [
+  { id: "system", label: "System", description: "Daylight or Aurora, following your device", swatch: ["#f6f7fb", "#070b17", "#4f46e5", "#7c8cff"] },
+  { id: "aurora", label: "Aurora", description: "Deep night with indigo and teal glow", swatch: ["#070b17", "#121a31", "#7c8cff", "#2dd4bf"] },
+  { id: "daylight", label: "Daylight", description: "Clean, bright and high contrast", swatch: ["#f6f7fb", "#ffffff", "#4f46e5", "#06b6d4"] },
+  { id: "terminal", label: "Terminal", description: "Phosphor green on black, for hackers", swatch: ["#030603", "#0a120b", "#39ff88", "#ffb547"] },
+  { id: "blueprint", label: "Blueprint", description: "Engineering drawing on blue paper", swatch: ["#0b2a4a", "#10365e", "#ffd166", "#7fd3ff"] },
+];
+
+const IDS = new Set<string>(THEMES.map((t) => t.id));
+const LEGACY: Record<string, ThemeChoice> = { light: "daylight", dark: "aurora" };
+
+/** A stored value to a valid theme: unknown values fall back to "system", old light/dark names are mapped. */
+export function normalizeTheme(value: string | null | undefined): ThemeChoice {
+  if (!value) return "system";
+  if (IDS.has(value)) return value as ThemeChoice;
+  return LEGACY[value] ?? "system";
+}
 
 export function loadTheme(): ThemeChoice {
   try {
-    const v = localStorage.getItem(KEY);
-    if (v === "light" || v === "dark" || v === "system") return v;
+    return normalizeTheme(localStorage.getItem(KEY));
   } catch {
-    /* storage unavailable: fall back to the system preference */
+    return "system"; // storage unavailable: fall back to the system preference
   }
-  return "system";
 }
 
 export function applyTheme(choice: ThemeChoice): void {

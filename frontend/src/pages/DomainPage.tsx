@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiError, type DomainRanks, type Metric, type NotFound } from "../api";
 import { OwnScores } from "../analysis/OwnScores";
@@ -9,6 +9,7 @@ import { SearchBox } from "../components/SearchBox";
 import { formatInt, formatPercentile, formatScore, ordinalRank } from "../format";
 import { ccHarmonic, ccHosts, ccPageRank, ccPercentile, ccRank, type Provenance } from "../provenance";
 import { usePageTitle } from "../usePageTitle";
+import { hueOf, logPosition, monogram, topShare } from "../components/visuals";
 
 type Load =
   | { status: "loading" }
@@ -32,9 +33,19 @@ function MetricCard({
   explanation: string;
 }) {
   const share = (100 * metric.rank) / d.total_domains;
+  const pos = logPosition(metric.rank, d.total_domains);
+  const rankP = ccRank(kind, d.release, d.total_domains);
   return (
-    <section className="card" aria-label={title}>
-      <div className="stat-label">{title}</div>
+    <section className={`card metric-card metric-${kind}`} aria-label={title}>
+      <div className="row" style={{ justifyContent: "space-between", alignItems: "flex-start" }}>
+        <div className="stat-label">{title}</div>
+        <span className="badge">
+          Top{" "}
+          <Num p={{ ...rankP, algorithm: `${rankP.algorithm}, as a share of all domains`, params: `rank ÷ ${formatInt(d.total_domains)} domains` }}>
+            {topShare(metric.rank, d.total_domains)}
+          </Num>
+        </span>
+      </div>
       <div className="stat-value">
         <Num p={valueP}>{formatScore(metric.value)}</Num>
       </div>
@@ -52,6 +63,17 @@ function MetricCard({
             <Num p={ccPercentile(kind, d.release)}>{formatPercentile(metric.percentile)}</Num>
           </b>
         </span>
+      </div>
+      <div className="rank-scale" aria-hidden="true">
+        <div className="rank-track">
+          <span className="rank-fill" style={{ width: `${pos * 100}%` }} />
+          <span className="rank-marker" style={{ left: `${pos * 100}%` }} />
+        </div>
+        <div className="rank-ends small muted">
+          <span>#{formatInt(d.total_domains)}</span>
+          <span>rank, log scale</span>
+          <span>#1</span>
+        </div>
       </div>
       <p className="small muted" style={{ margin: "10px 0 0" }}>
         {explanation} {share < 1 ? "This domain is in the top 1% of the graph by this measure." : null}
@@ -86,9 +108,14 @@ export function DomainPage() {
 
   if (load.status === "loading") {
     return (
-      <p aria-live="polite" className="muted">
-        Looking up {domain}…
-      </p>
+      <div aria-live="polite" aria-busy="true">
+        <p className="visually-hidden">Looking up {domain}…</p>
+        <div className="domain-hero skeleton-block" style={{ height: 120 }} />
+        <div className="grid grid-2" style={{ marginTop: 16 }}>
+          <div className="card skeleton-block" style={{ height: 210 }} />
+          <div className="card skeleton-block" style={{ height: 210 }} />
+        </div>
+      </div>
     );
   }
   if (load.status === "error") {
@@ -134,15 +161,33 @@ export function DomainPage() {
   const d = load.data;
   return (
     <>
-      <p className="small muted" style={{ marginBottom: 0 }}>
-        Domain
-      </p>
-      <h1 style={{ marginTop: 0 }}>{d.domain}</h1>
-      <p className="muted">
-        Common Crawl key <code>{d.domain_key}</code> ·{" "}
-        <Num p={ccHosts(d.release)}>{formatInt(d.n_hosts)}</Num> {d.n_hosts === 1 ? "host" : "hosts"} merged into this
-        node · release <code>{d.release}</code>
-      </p>
+      <section className="domain-hero" aria-label={`${d.domain} overview`}>
+        <span className="avatar" aria-hidden="true" style={{ "--hue": hueOf(d.domain) } as CSSProperties}>
+          {monogram(d.domain)}
+        </span>
+        <div className="domain-hero-main">
+          <p className="eyebrow">Domain</p>
+          <h1>{d.domain}</h1>
+          <div className="chips">
+            <span className="badge">
+              key <code>{d.domain_key}</code>
+            </span>
+            <span className="badge">
+              <Num p={ccHosts(d.release)}>{formatInt(d.n_hosts)}</Num> {d.n_hosts === 1 ? "host" : "hosts"} merged
+            </span>
+            <span className="badge">
+              release <code>{d.release}</code>
+            </span>
+          </div>
+        </div>
+        <div className="domain-hero-actions">
+          <Link className="button" to={`/compare?d=${encodeURIComponent(d.domain)}`}>Compare</Link>
+          <Link className="button" to={`/live?d=${encodeURIComponent(d.domain)}`}>Live analysis</Link>
+          <Link className="button primary-link" to={`/ask?q=${encodeURIComponent(`Why is ${d.domain} ranked where it is?`)}`}>
+            Ask why ✦
+          </Link>
+        </div>
+      </section>
       {d.matched_from && (
         <p className="note">
           You entered <code>{d.matched_from}</code>. Common Crawl aggregates host names into their registered domain, so
@@ -184,11 +229,6 @@ export function DomainPage() {
         link hops. A domain linked from a handful of very popular sites can rank high on PageRank, while a domain that
         is a short hop from millions of ordinary sites ranks high on harmonic centrality. A gap between the two
         percentiles is a prompt to look closer, not a verdict.
-      </p>
-      <p>
-        <Link to={`/compare?d=${encodeURIComponent(d.domain)}`}>Compare {d.domain} with other domains</Link>
-        {" · "}
-        <Link to={`/live?d=${encodeURIComponent(d.domain)}`}>Analyse {d.domain}'s neighbourhood live</Link>
       </p>
 
       <RankHistory domain={d.domain} />

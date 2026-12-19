@@ -64,6 +64,7 @@ a different answer to "what makes a site important?".
 | **Convergence Lab** | Residual per iteration for every stored run, on a log scale: how fast each algorithm converged. |
 | **Live analysis** | PageRank, what-if and HITS computed on demand on a domain's neighbourhood (see below). |
 | **Playground** | Draw your own graph and step through PageRank, personalized PageRank, HITS and harmonic centrality in the browser. |
+| **Ask the agent** | Ask in plain English ("Why is bbc.co.uk ranked so high?"). An AI agent answers by calling the site's own endpoints and lists every call it made (see below). |
 | **About & methodology** | Definition, formula, defaults, source paper and limitations of every algorithm. |
 
 ### Live analysis
@@ -80,6 +81,20 @@ labelled *"Local approximation on this domain's neighborhood"*, because links fr
 
 Each request must finish within **5 seconds**; otherwise the API answers with an error naming the cap to reduce.
 Live requests are limited to **10 per minute per IP** (HTTP 429 with `Retry-After`).
+
+### Ask the agent
+
+A domain-specific agent (`backend/agent/`) answers questions about rankings. It has 8 tools, each a thin wrapper over
+an existing endpoint: Common Crawl scores, our own scores, who links here (Explain), rank history, compare, live
+what-if, live HITS and top domains. The model decides which tools to call (at most 6 rounds, 4 calls per round); the
+answer page lists every call with its endpoint, the data the model read and a link to check it on the site.
+
+- **Model:** a local model through [Ollama](https://ollama.com) by default (`qwen3:4b-instruct`: free and private,
+  about 1 to 2 minutes per answer on a laptop, and its wording can be wrong). If `ANTHROPIC_API_KEY` is set, it uses
+  Claude (`claude-opus-5-5`) instead. Force one with `LINKFLOW_AGENT_PROVIDER=ollama|claude`; change models with
+  `LINKFLOW_OLLAMA_MODEL` / `LINKFLOW_CLAUDE_MODEL`.
+- **Endpoints:** `GET /api/agent/status`, `POST /api/agent/ask {"question": "..."}`. Limited to 5 questions per
+  minute per IP.
 
 ## Algorithms
 
@@ -234,8 +249,8 @@ docker compose up                       # http://localhost:8000
 ## Tests
 
 ```
-.venv/Scripts/python -m pytest         # backend: 171 tests
-cd frontend && npm test                # frontend: 220 tests
+.venv/Scripts/python -m pytest         # backend: 188 tests
+cd frontend && npm test                # frontend: 236 tests
 cd frontend && npm run typecheck       # TypeScript
 ```
 

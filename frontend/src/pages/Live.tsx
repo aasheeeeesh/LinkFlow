@@ -15,6 +15,7 @@ import { UPlotChart } from "../components/UPlotChart";
 import { formatInt, formatScore, ordinalRank } from "../format";
 import { egoData, LIVE_LABEL, liveHits, livePageRank, liveParams, liveRank, type Provenance } from "../provenance";
 import { usePageTitle } from "../usePageTitle";
+import { PageHeader } from "../components/PageHeader";
 
 const MAX_NODES = 50_000;
 const DANGLING: { value: DanglingStrategy; label: string }[] = [
@@ -102,10 +103,13 @@ function ScoreTable({ caption, rows, prov, rankProv }: { caption: string; rows: 
   );
 }
 
-function Section({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+function Section({ id, step, title, children }: { id: string; step: number; title: string; children: ReactNode }) {
   return (
-    <section aria-labelledby={id} style={{ marginTop: 32 }}>
-      <h2 id={id}>{title}</h2>
+    <section aria-labelledby={id} className="step-section">
+      <h2 id={id} className="step-heading">
+        <span className="step-num" aria-hidden="true">{step}</span>
+        {title}
+      </h2>
       {children}
     </section>
   );
@@ -182,8 +186,13 @@ export function Live() {
 
   return (
     <>
-      <h1>Live analysis</h1>
-      <p>
+      <PageHeader eyebrow="Computed on demand" art="live" title={<>Live <span className="gradient-text">analysis</span></>} />
+      <nav className="step-nav" aria-label="Sections on this page">
+        <a href="#live-pr"><span className="step-num">1</span> PageRank</a>
+        <a href="#live-whatif"><span className="step-num">2</span> What-if links</a>
+        <a href="#live-hits"><span className="step-num">3</span> HITS</a>
+      </nav>
+      <p className="prose">
         Recompute PageRank and HITS on demand, with your own parameters, on one domain's neighbourhood: every domain
         within two links of it (in either direction) among the top domains of the Common Crawl subgraph, capped at{" "}
         {formatInt(MAX_NODES)} domains by keeping the neighbours with the highest reference PageRank. Links from outside the
@@ -193,7 +202,7 @@ export function Live() {
       </p>
       <p className="approx">{LIVE_LABEL}</p>
 
-      <Section id="live-pr" title="PageRank on the neighbourhood">
+      <Section id="live-pr" step={1} title="PageRank on the neighbourhood">
         <form className="card live-form" onSubmit={onPageRank}>
           {neighbourhoodFields}
           <div>
@@ -206,7 +215,7 @@ export function Live() {
         {pr.state === "ok" && <PageRankResult r={pr.data} />}
       </Section>
 
-      <Section id="live-whatif" title="What if these links existed?">
+      <Section id="live-whatif" step={2} title="What if these links existed?">
         <p className="muted small">
           Add up to 20 hypothetical links between domains of the neighbourhood above (same domain, cap, α, dangling
           strategy and seeds). The score and rank of the domain and of each link target are shown before and after.
@@ -228,7 +237,7 @@ export function Live() {
         {whatif.state === "ok" && <WhatIfResult r={whatif.data} />}
       </Section>
 
-      <Section id="live-hits" title="HITS from root domains">
+      <Section id="live-hits" step={3} title="HITS from root domains">
         <p className="muted small">
           Kleinberg's HITS on a base set built from your root domains: the roots, every domain they link to, and up to
           d domains linking to each root (highest reference PageRank first), inside the subgraph. The base set may hold at most the neighbourhood cap set above (max_nodes), so a root that links to very many domains is refused.
