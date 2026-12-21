@@ -48,6 +48,16 @@ def http_fetch(base_url: str) -> Fetch:
     return fetch
 
 
+def own_url(request: Request) -> str:
+    """This server's own address, taken from the socket and never from the Host header.
+
+    ``request.base_url`` is built from headers the visitor controls: using it here would let anyone make the
+    server send requests to an address of their choice.
+    """
+    host, port = request.scope.get("server") or ("127.0.0.1", 8000)
+    return f"http://[{host}]:{port}" if ":" in host else f"http://{host}:{port}"
+
+
 def register_agent_routes(app: FastAPI, limiter: RateLimiter | None = None) -> None:
     limit = limiter or RateLimiter(limit=AGENT_RATE_LIMIT)
 
@@ -59,7 +69,7 @@ def register_agent_routes(app: FastAPI, limiter: RateLimiter | None = None) -> N
     def agent_ask(req: AskRequest, request: Request) -> Any:
         # Tests swap these through app.state; the server uses the configured model and real HTTP.
         make = getattr(request.app.state, "agent_provider_factory", None) or providers.make_provider
-        fetch = getattr(request.app.state, "agent_fetch", None) or http_fetch(str(request.base_url))
+        fetch = getattr(request.app.state, "agent_fetch", None) or http_fetch(own_url(request))
         try:
             answer = run_agent(req.question.strip(), make(), fetch)
         except providers.AgentUnavailable as exc:

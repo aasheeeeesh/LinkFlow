@@ -195,3 +195,21 @@ Not started. The user will say when to begin; plan first, then build.
   - About: sticky contents with the current section highlighted.
   - 404: a "dangling node" page.
 - Helpers are in `components/visuals.ts` (tests in `visuals.test.ts`). Frontend tests: 236.
+
+## 2026-12-21: deployment to Google Cloud (done 2026-12-22)
+
+- Decision: one Compute Engine VM in Mumbai (`asia-south1`), paid from the user's $300 free-trial credit. That credit
+  cannot pay for Claude on Google Cloud, so the agent is off on the public site and stays on Ollama locally.
+- Steps and commands: `docs/DEPLOY.md`. Files: `docker-compose.prod.yml`, `deploy/Caddyfile`, `deploy/vm-startup.sh`.
+- Code changes for a public server:
+  - `LINKFLOW_AGENT_PROVIDER=off`; `/api/meta` has `agent`, and `useAgentEnabled()` hides every link to the agent.
+  - The agent calls the API at the server's own socket address, never at the visitor-supplied Host header.
+  - Live endpoints run at most `LINKFLOW_LIVE_SLOTS` (2) computations at once; others wait 5 s, then get a 503.
+- Tests: backend 191, frontend 237.
+- 2026-12-22: live at https://linkflowlab.com on VM `linkflow` (domain registered by the user through Cloud Domains, DNS
+  in Cloud DNS; `www` and the old sslip.io name redirect).
+- Checked on the public site against the local copy: all read endpoints, live PageRank, what-if and HITS match (only
+  the order of ties and the 13th significant digit differ); agent off; per-visitor limit gives 429 after 10 live
+  calls; only ports 80 and 443 are open. The app uses about 1.2 GB of memory.
+- `/api/disagreements` has no tie-break after `spread`, so tied domains can swap places between requests.
+- The bucket still holds a copy of the data for rebuilding the VM. The code is in pull request 2 (branch `deploy-gcp`).

@@ -8,6 +8,7 @@ import { Compare } from "./pages/Compare";
 import { DomainPage } from "./pages/DomainPage";
 import { Home } from "./pages/Home";
 import { NotFoundPage } from "./pages/NotFoundPage";
+import { useAgentEnabled } from "./useAgentEnabled";
 
 // The graph editor (Cytoscape) and the Markdown renderer are only loaded when visited.
 const Playground = lazy(() => import("./pages/Playground").then((m) => ({ default: m.Playground })));
@@ -28,6 +29,7 @@ export function App() {
   const location = useLocation();
   const main = useRef<HTMLElement>(null);
   const first = useRef(true);
+  const agent = useAgentEnabled();
 
   // Move focus to the new page's content on navigation so keyboard and screen-reader users land there.
   useEffect(() => {
@@ -58,7 +60,7 @@ export function App() {
             <NavLink data-section="convergence" to="/convergence">Convergence Lab</NavLink>
             <NavLink data-section="live" to="/live">Live analysis</NavLink>
             <NavLink data-section="playground" to="/playground">Playground</NavLink>
-            <NavLink data-section="ask" to="/ask">Ask the agent</NavLink>
+            {agent && <NavLink data-section="ask" to="/ask">Ask the agent</NavLink>}
             <NavLink data-section="about" to="/about">About &amp; methodology</NavLink>
           </nav>
           <div className="header-tools">

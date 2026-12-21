@@ -8,6 +8,7 @@ import { Num } from "../components/Num";
 import { SearchBox } from "../components/SearchBox";
 import { formatInt, formatPercentile, formatScore, ordinalRank } from "../format";
 import { ccHarmonic, ccHosts, ccPageRank, ccPercentile, ccRank, type Provenance } from "../provenance";
+import { useAgentEnabled } from "../useAgentEnabled";
 import { usePageTitle } from "../usePageTitle";
 import { hueOf, logPosition, monogram, topShare } from "../components/visuals";
 
@@ -85,6 +86,7 @@ function MetricCard({
 export function DomainPage() {
   const { domain = "" } = useParams();
   usePageTitle(domain);
+  const agent = useAgentEnabled();
   const [load, setLoad] = useState<Load>({ status: "loading" });
 
   useEffect(() => {
@@ -183,9 +185,11 @@ export function DomainPage() {
         <div className="domain-hero-actions">
           <Link className="button" to={`/compare?d=${encodeURIComponent(d.domain)}`}>Compare</Link>
           <Link className="button" to={`/live?d=${encodeURIComponent(d.domain)}`}>Live analysis</Link>
-          <Link className="button primary-link" to={`/ask?q=${encodeURIComponent(`Why is ${d.domain} ranked where it is?`)}`}>
-            Ask why ✦
-          </Link>
+          {agent && (
+            <Link className="button primary-link" to={`/ask?q=${encodeURIComponent(`Why is ${d.domain} ranked where it is?`)}`}>
+              Ask why ✦
+            </Link>
+          )}
         </div>
       </section>
       {d.matched_from && (

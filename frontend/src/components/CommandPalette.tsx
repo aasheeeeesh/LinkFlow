@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { paletteResults } from "./palette";
+import { useAgentEnabled } from "../useAgentEnabled";
 
 const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 
@@ -12,7 +13,8 @@ export function CommandPalette() {
   const input = useRef<HTMLInputElement>(null);
   const opener = useRef<Element | null>(null);
   const navigate = useNavigate();
-  const items = useMemo(() => paletteResults(query), [query]);
+  const agent = useAgentEnabled();
+  const items = useMemo(() => paletteResults(query, agent), [query, agent]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

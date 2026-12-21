@@ -7,12 +7,14 @@ approximations: links from outside the neighbourhood are ignored.
 
 from __future__ import annotations
 
+import functools
 import logging
+import os
 import threading
 import time
 from collections import defaultdict, deque
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
 import duckdb
 import numpy as np
@@ -38,6 +40,8 @@ SECONDS_PER_LINK_ITERATION = 2e-9  # measured ~1.2 ns per link per PageRank iter
 MAX_ITER = 200
 RATE_LIMIT = 10
 RATE_WINDOW_S = 60.0
+LIVE_SLOTS = int(os.environ.get("LINKFLOW_LIVE_SLOTS", "2"))  # live computations at once; each can need hundreds of MB
+SLOT_WAIT_S = 5.0
 log = logging.getLogger("linkflow.live")
 APPROXIMATION = "Local approximation on this domain's neighborhood"
 
@@ -65,6 +69,25 @@ class RateLimiter:
                     headers={"Retry-After": str(retry)},
                 )
             q.append(now)
+
+
+def one_of(slots: threading.Semaphore, wait: float = SLOT_WAIT_S) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """Run the endpoint only while holding one of ``slots``; answer 503 when none frees up within ``wait`` seconds."""
+
+    def decorate(fn: Callable[..., Any]) -> Callable[..., Any]:
+        @functools.wraps(fn)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            if not slots.acquire(timeout=wait):
+                raise HTTPException(status_code=503, headers={"Retry-After": "10"},
+                                    detail="Live analysis is busy with other visitors' requests. Try again in a few seconds.")
+            try:
+                return fn(*args, **kwargs)
+            finally:
+                slots.release()
+
+        return wrapper
+
+    return decorate
 
 
 class LiveGraph:
@@ -174,6 +197,7 @@ def register_live_routes(app: FastAPI, db: Database, analysis: Analysis, history
     """Add /api/live/* (rate limited) and /api/domain/{d}/history. Call before the catch-all domain route."""
     graph = LiveGraph(analysis)
     limit = limiter or RateLimiter()
+    slots = threading.BoundedSemaphore(LIVE_SLOTS)
 
     def warm() -> None:
         try:
@@ -228,6 +252,7 @@ def register_live_routes(app: FastAPI, db: Database, analysis: Analysis, history
         return None
 
     @app.post("/api/live/pagerank", dependencies=[Depends(limit)])
+    @one_of(slots)
     def live_pagerank(req: LivePageRankRequest) -> Any:
         graph.ensure()  # one-time load (~15 s) is not part of the per-request budget
         t0 = time.perf_counter()
@@ -253,6 +278,7 @@ def register_live_routes(app: FastAPI, db: Database, analysis: Analysis, history
         }
 
     @app.post("/api/live/whatif", dependencies=[Depends(limit)])
+    @one_of(slots)
     def live_whatif(req: WhatIfRequest) -> Any:
         graph.ensure()  # one-time load (~15 s) is not part of the per-request budget
         t0 = time.perf_counter()
@@ -296,6 +322,7 @@ def register_live_routes(app: FastAPI, db: Database, analysis: Analysis, history
         }
 
     @app.post("/api/live/hits", dependencies=[Depends(limit)])
+    @one_of(slots)
     def live_hits(req: HitsRequest) -> Any:
         graph.ensure()
         t0 = time.perf_counter()

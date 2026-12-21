@@ -22,6 +22,7 @@ from .tools import TOOLS
 OLLAMA_URL = os.environ.get("LINKFLOW_OLLAMA_URL", "http://127.0.0.1:11434")
 OLLAMA_MODEL = os.environ.get("LINKFLOW_OLLAMA_MODEL", "qwen3:4b-instruct")
 CLAUDE_MODEL = os.environ.get("LINKFLOW_CLAUDE_MODEL", "claude-opus-5-5")
+OFF_MESSAGE = "The agent is turned off on this site."
 THINK_TAGS = re.compile(r"<think>.*?</think>", re.S)
 
 
@@ -159,20 +160,25 @@ def has_claude_credentials() -> bool:
 
 
 def configured_provider() -> str:
-    """'claude' or 'ollama'. LINKFLOW_AGENT_PROVIDER forces one; 'auto' picks Claude when credentials are set."""
+    """'claude', 'ollama' or 'off'. LINKFLOW_AGENT_PROVIDER forces one; 'auto' picks Claude when credentials are set."""
     choice = os.environ.get("LINKFLOW_AGENT_PROVIDER", "auto").lower()
-    if choice in ("claude", "ollama"):
+    if choice in ("claude", "ollama", "off"):
         return choice
     return "claude" if has_claude_credentials() else "ollama"
 
 
 def make_provider() -> Provider:
-    return ClaudeProvider() if configured_provider() == "claude" else OllamaProvider()
+    which = configured_provider()
+    if which == "off":
+        raise AgentUnavailable(OFF_MESSAGE)
+    return ClaudeProvider() if which == "claude" else OllamaProvider()
 
 
 def status() -> dict[str, Any]:
     """What the agent would use right now, and whether it looks reachable (cheap checks only)."""
     which = configured_provider()
+    if which == "off":
+        return {"provider": "off", "model": "none", "available": False, "detail": OFF_MESSAGE}
     if which == "claude":
         try:
             import anthropic  # noqa: F401

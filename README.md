@@ -91,7 +91,7 @@ answer page lists every call with its endpoint, the data the model read and a li
 
 - **Model:** a local model through [Ollama](https://ollama.com) by default (`qwen3:4b-instruct`: free and private,
   about 1 to 2 minutes per answer on a laptop, and its wording can be wrong). If `ANTHROPIC_API_KEY` is set, it uses
-  Claude (`claude-opus-5-5`) instead. Force one with `LINKFLOW_AGENT_PROVIDER=ollama|claude`; change models with
+  Claude (`claude-opus-5-5`) instead. Force one with `LINKFLOW_AGENT_PROVIDER=ollama|claude|off`; change models with
   `LINKFLOW_OLLAMA_MODEL` / `LINKFLOW_CLAUDE_MODEL`.
 - **Endpoints:** `GET /api/agent/status`, `POST /api/agent/ask {"question": "..."}`. Limited to 5 questions per
   minute per IP.
@@ -249,8 +249,8 @@ docker compose up                       # http://localhost:8000
 ## Tests
 
 ```
-.venv/Scripts/python -m pytest         # backend: 188 tests
-cd frontend && npm test                # frontend: 236 tests
+.venv/Scripts/python -m pytest         # backend: 191 tests
+cd frontend && npm test                # frontend: 237 tests
 cd frontend && npm run typecheck       # TypeScript
 ```
 

@@ -83,6 +83,15 @@ export function Ask() {
     ask(question);
   };
 
+  if (status?.provider === "off") {
+    return (
+      <PageHeader eyebrow="AI agent" art="ask" title="The agent is not available here">
+        This copy of the site runs without a language model. Every number the agent would use is on the other pages:
+        try <Link to="/">a domain lookup</Link> or <Link to="/live">live analysis</Link>.
+      </PageHeader>
+    );
+  }
+
   return (
     <>
       <PageHeader eyebrow="AI agent · every number from a tool call" art="ask" title={<>Ask the <span className="gradient-text">agent</span></>}>

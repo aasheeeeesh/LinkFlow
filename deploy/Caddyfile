@@ -1,0 +1,19 @@
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	request_body {
+		max_size 64KB
+	}
+	header {
+		Strict-Transport-Security "max-age=86400"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+	# Caddy replaces any X-Forwarded-For a visitor sends with their real address.
+	reverse_proxy app:8000
+}
+
+# Other names for the same site (REDIRECT_FROM, comma separated) go to the main one.
+{$REDIRECT_FROM:http://redirect.invalid} {
+	redir https://{$SITE_ADDRESS}{uri} permanent
+}

@@ -43,6 +43,8 @@ export interface MetaResponse {
   source_url: string;
   domains: number;
   loaded_at: string;
+  /** False when the server runs without the "Ask the agent" page. */
+  agent: boolean;
 }
 
 export class ApiError extends Error {
