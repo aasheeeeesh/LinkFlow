@@ -212,4 +212,4 @@ Not started. The user will say when to begin; plan first, then build.
   the order of ties and the 13th significant digit differ); agent off; per-visitor limit gives 429 after 10 live
   calls; only ports 80 and 443 are open. The app uses about 1.2 GB of memory.
 - `/api/disagreements` has no tie-break after `spread`, so tied domains can swap places between requests.
-- The bucket still holds a copy of the data for rebuilding the VM. This code is not committed yet.
+- The bucket still holds a copy of the data for rebuilding the VM. The code is in pull request 2 (branch `deploy-gcp`).
