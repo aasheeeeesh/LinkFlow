@@ -27,6 +27,12 @@ describe("command palette", () => {
     expect(paletteResults("ab").some((i) => i.id === "ask")).toBe(false); // too short to ask
   });
 
+  it("never mentions the agent when the server runs without it", () => {
+    for (const q of ["", "ask the agent", "why is bbc.co.uk high"]) {
+      expect(paletteResults(q, false).filter((i) => i.to.startsWith("/ask"))).toEqual([]);
+    }
+  });
+
   it("fuzzy needs the letters in order", () => {
     expect(fuzzy("Playground", "plgd")).toBe(true);
     expect(fuzzy("Playground", "dgp")).toBe(false);

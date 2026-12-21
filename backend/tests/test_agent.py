@@ -16,6 +16,7 @@ from backend.agent import agent as agent_mod
 from backend.agent import providers
 from backend.agent.providers import AgentUnavailable, ClaudeProvider, OllamaProvider, ToolCall, Turn
 from backend.agent.tools import MAX_RESULT_CHARS, TOOLS, run_tool
+from backend.api import agent_routes
 from backend.api.live import RateLimiter
 from backend.jobs import build_subgraph, compute_all
 from backend.tests.test_phase2_jobs import RELEASE, env  # noqa: F401  (fixture)
@@ -242,6 +243,8 @@ def test_provider_choice(monkeypatch: pytest.MonkeyPatch) -> None:
     assert providers.configured_provider() == "claude"
     monkeypatch.setenv("LINKFLOW_AGENT_PROVIDER", "ollama")
     assert providers.configured_provider() == "ollama"
+    monkeypatch.setenv("LINKFLOW_AGENT_PROVIDER", "off")  # wins over credentials
+    assert providers.configured_provider() == "off"
 
 
 # ---- API routes, against the real endpoints on the test graph ---------------------------------------------------
@@ -295,3 +298,24 @@ def test_ask_route_validation_unavailable_and_rate_limit(client: TestClient) -> 
 def test_status_route(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(providers, "status", lambda: {"provider": "ollama", "model": "m", "available": False, "detail": "x"})
     assert client.get("/api/agent/status").json()["provider"] == "ollama"
+
+
+def test_agent_can_be_turned_off(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert client.get("/api/meta").json()["agent"] is True
+    monkeypatch.setenv("LINKFLOW_AGENT_PROVIDER", "off")
+    assert client.get("/api/meta").json()["agent"] is False
+    assert client.get("/api/agent/status").json() == {
+        "provider": "off", "model": "none", "available": False, "detail": providers.OFF_MESSAGE}
+    r = client.post("/api/agent/ask", json={"question": "Why?"})
+    assert r.status_code == 503 and r.json()["detail"] == providers.OFF_MESSAGE
+
+
+def test_agent_calls_its_own_socket_address_not_the_host_header(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[str] = []
+    monkeypatch.setattr(agent_routes, "http_fetch", lambda base: seen.append(base) or (lambda *a: (200, {})))
+    client.app.state.agent_fetch = None
+    client.app.state.agent_provider_factory = lambda: Scripted([Turn("done")])
+    r = client.post("/api/agent/ask", json={"question": "Why?"},
+                    headers={"Host": "evil.example", "X-Forwarded-Host": "evil.example"})
+    assert r.status_code == 200, r.text
+    assert seen == ["http://testserver:80"]

@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
+import threading
 from pathlib import Path
 
 import duckdb
 import networkx as nx
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from backend import config
 from backend.api import live
-from backend.api.live import RateLimiter
+from backend.api.live import RateLimiter, one_of
 from backend.jobs import build_subgraph, compute_all
 from backend.tests.test_phase2_jobs import RELEASE, env  # noqa: F401  (fixture)
 
@@ -123,3 +125,21 @@ def test_history_endpoint(client: TestClient, env: Path) -> None:  # noqa: F811
     assert body["points"][0]["pr_rank"] == 4 and body["not_in_release"] == [rel[0]]
     assert body["not_loaded"] == list(rel[2:])
     assert client.get("/api/domain/nowhere.example/history").status_code == 404
+
+
+def test_live_slots_refuse_when_busy_and_are_released_after_errors() -> None:
+    slots = threading.BoundedSemaphore(1)
+
+    @one_of(slots, wait=0.01)
+    def job(fail: bool) -> str:
+        if fail:
+            raise ValueError("boom")
+        return "ok"
+
+    with pytest.raises(ValueError):
+        job(True)
+    assert job(False) == "ok"  # the failed run gave its slot back
+    slots.acquire()
+    with pytest.raises(HTTPException) as busy:
+        job(False)
+    assert busy.value.status_code == 503 and "busy" in busy.value.detail

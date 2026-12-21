@@ -6,12 +6,14 @@ import { Num } from "../components/Num";
 import { SearchBox } from "../components/SearchBox";
 import { formatPercentile, formatScore, ordinalRank } from "../format";
 import { ccHarmonic, ccPageRank, ccPercentile, ccRank } from "../provenance";
+import { useAgentEnabled } from "../useAgentEnabled";
 import { usePageTitle } from "../usePageTitle";
 
 type Metric = "pagerank" | "harmonic";
 
 export function Home() {
   usePageTitle("");
+  const agent = useAgentEnabled();
   const [metric, setMetric] = useState<Metric>("harmonic");
   const [top, setTop] = useState<TopResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -67,11 +69,13 @@ export function Home() {
             <li>
               <b>19</b> algorithm variants
             </li>
-            <li>
-              <Link to="/ask">
-                <b>Ask</b> the agent →
-              </Link>
-            </li>
+            {agent && (
+              <li>
+                <Link to="/ask">
+                  <b>Ask</b> the agent →
+                </Link>
+              </li>
+            )}
           </ul>
         </div>
       </section>

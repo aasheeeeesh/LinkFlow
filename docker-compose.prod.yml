@@ -1,0 +1,51 @@
+# Public server: the app behind Caddy, which gets and renews the HTTPS certificate by itself.
+#   SITE_ADDRESS=example.com docker compose -f docker-compose.prod.yml up -d --build
+# Steps for Google Cloud: docs/DEPLOY.md
+name: linkflow-prod
+
+services:
+  app:
+    build: .
+    image: linkflow-lab:latest
+    expose: ["8000"]   # reachable by Caddy only, never published on the host
+    environment:
+      # Believe X-Forwarded-For from Caddy's network only, so rate limits count real visitors.
+      FORWARDED_ALLOW_IPS: "172.28.0.0/24"
+      LINKFLOW_AGENT_PROVIDER: "off"   # no language model on the server
+      LINKFLOW_LIVE_SLOTS: "2"
+    volumes:
+      - ./data:/app/data:ro
+    mem_limit: 6g
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/meta', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    logging: &logs
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+
+  caddy:
+    image: caddy:2-alpine
+    depends_on: [app]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      SITE_ADDRESS: "${SITE_ADDRESS:?set SITE_ADDRESS to the public host name}"
+      REDIRECT_FROM: "${REDIRECT_FROM:-http://redirect.invalid}"   # other names that redirect here, comma separated
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    logging: *logs
+
+volumes:
+  caddy_data:
+  caddy_config:
+
+networks:
+  default:
+    ipam:
+      config: [{subnet: 172.28.0.0/24}]

@@ -15,6 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from backend import config
+from backend.agent.providers import configured_provider
 from backend.domains import InvalidDomain, lookup_candidates, normalize_query, parent_domains
 
 from .analysis import Analysis
@@ -78,6 +79,7 @@ class MetaResponse(BaseModel):
     source_url: str
     domains: int
     loaded_at: str
+    agent: bool  # False hides the "Ask the agent" page (LINKFLOW_AGENT_PROVIDER=off)
 
 
 def _to_model(row: tuple, total: int, matched_from: str | None = None) -> DomainRanks:
@@ -141,7 +143,8 @@ def create_app(
     @app.get("/api/meta", response_model=MetaResponse)
     def meta() -> MetaResponse:
         info = db.release()
-        return MetaResponse(release=info.release, source_url=info.source_url, domains=info.domains, loaded_at=info.loaded_at)
+        return MetaResponse(release=info.release, source_url=info.source_url, domains=info.domains, loaded_at=info.loaded_at,
+                            agent=configured_provider() != "off")
 
     # Phase 2 routes first: /api/domain/{d}/scores must win over the catch-all below.
     analysis = Analysis(analysis_db_path or config.ANALYSIS_DB_PATH)
